@@ -1,0 +1,16 @@
+# Recommended Cloud-GPU Execution Configuration for SGLang Benchmarking
+runtime:
+  engine: "sglang"
+  python_version: "3.12"
+  recommended_gpu: "NVIDIA L4 (24 GB) or A10G (24 GB)"
+  min_vram_gb: 16
+model:
+  name: "Qwen/Qwen2.5-1.5B-Instruct"
+  dtype: "float16"
+  mem_fraction_static: 0.80
+  max_new_tokens: 512
+  temperature: 0.0
+serving:
+  host: "0.0.0.0"
+  port: 30000
+  enable_radix_cache: true
