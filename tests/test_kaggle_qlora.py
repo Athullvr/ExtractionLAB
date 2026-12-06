@@ -125,6 +125,9 @@ def test_training_arguments_compatibility(tmp_path: Path) -> None:
     ckpt = tmp_path / "checkpoint-100"
     ckpt.mkdir()
     assert is_valid_checkpoint(ckpt) is False
-    for fname in ["trainer_state.json", "optimizer.pt", "scheduler.pt", "adapter_model.safetensors"]:
+    for fname in ["adapter_config.json", "optimizer.pt", "scheduler.pt", "adapter_model.safetensors", "rng_state.pth"]:
         (ckpt / fname).write_text("{}", encoding="utf-8")
+    (ckpt / "trainer_state.json").write_text('{"global_step": 100}', encoding="utf-8")
     assert is_valid_checkpoint(ckpt) is True
+    (ckpt / "trainer_state.json").write_text('{"global_step": 50}', encoding="utf-8")
+    assert is_valid_checkpoint(ckpt) is False

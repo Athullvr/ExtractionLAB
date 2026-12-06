@@ -269,13 +269,111 @@ def evaluate_baseline_100(model: Any, tokenizer: Any, cfg: dict[str, Any], out_d
 
 
 def is_valid_checkpoint(ckpt_dir: str | Path) -> bool:
-    """Verify a checkpoint directory contains required state files for resume."""
+    """Verify a checkpoint directory contains required state files and matching global_step."""
     p = Path(ckpt_dir)
     if not p.is_dir():
         return False
-    required = ["trainer_state.json", "optimizer.pt", "scheduler.pt"]
+    required = ["adapter_config.json", "trainer_state.json", "optimizer.pt", "scheduler.pt"]
     has_weights = (p / "adapter_model.safetensors").exists() or (p / "adapter_model.bin").exists()
-    return has_weights and all((p / f).exists() for f in required)
+    has_rng = (p / "rng_state.pth").exists() or any(p.glob("rng_state_*.pth"))
+    if not (has_weights and has_rng and all((p / f).exists() for f in required)):
+        return False
+    try:
+        state = json.loads((p / "trainer_state.json").read_text(encoding="utf-8"))
+        if p.name.startswith("checkpoint-"):
+            expected_step = int(p.name.split("-")[-1])
+            if int(state.get("global_step", -1)) != expected_step:
+                return False
+    except Exception:
+        return False
+    return True
+
+
+def run_smoke_test(cfg: dict[str, Any]) -> dict[str, Any]:
+    """Run 2-step Kaggle GPU checkpoint save & resume smoke test in a temp directory."""
+    import gc
+    from datasets import Dataset, load_dataset
+    from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training
+    import torch
+    from transformers import (
+        AutoModelForCausalLM,
+        AutoTokenizer,
+        BitsAndBytesConfig,
+        DataCollatorForSeq2Seq,
+        Trainer,
+    )
+    from training.colab_train import detect_gpu_info
+
+    model_name = cfg["model"]["name"]
+    tokenizer = AutoTokenizer.from_pretrained(model_name)
+    if tokenizer.pad_token is None:
+        tokenizer.pad_token = tokenizer.eos_token
+
+    train_ids = set(_load_manifest_ids(cfg["data"]["train_manifest"]))
+    ds_train = load_dataset(cfg["data"]["source_dataset"], split="train")
+    raw_rows = [r for r in ds_train if r["record_id"] in train_ids][:16]
+    kept, _ = prepare_masked_dataset(raw_rows, tokenizer, cfg["data"]["max_seq_length"])
+    if len(kept) < 2:
+        raise RuntimeError("Need at least 2 examples for 2-step smoke test.")
+    ds_smoke = Dataset.from_list([{"input_ids": x["input_ids"], "labels": x["labels"]} for x in kept[:16]])
+    collator = DataCollatorForSeq2Seq(tokenizer=tokenizer, padding=True, label_pad_token_id=-100)
+
+    def _make_model():
+        bnb_cfg = BitsAndBytesConfig(
+            load_in_4bit=True,
+            bnb_4bit_quant_type="nf4",
+            bnb_4bit_compute_dtype=torch.float16,
+            bnb_4bit_use_double_quant=True,
+        )
+        m = AutoModelForCausalLM.from_pretrained(model_name, quantization_config=bnb_cfg, device_map="auto")
+        m = prepare_model_for_kbit_training(m, use_gradient_checkpointing=True)
+        return get_peft_model(
+            m,
+            LoraConfig(
+                r=cfg["lora"]["r"],
+                lora_alpha=cfg["lora"]["lora_alpha"],
+                lora_dropout=cfg["lora"]["lora_dropout"],
+                target_modules=cfg["lora"]["target_modules"],
+                bias=cfg["lora"]["bias"],
+                task_type=cfg["lora"]["task_type"],
+            ),
+        )
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        # Phase 1: run 1 step and save checkpoint-1
+        m1 = _make_model()
+        t_args_1 = build_training_arguments(cfg, tmpdir, max_steps=1, eval_strategy_override="no")
+        t_args_1.save_steps = 1
+        trainer_1 = Trainer(model=m1, args=t_args_1, train_dataset=ds_smoke, data_collator=collator)
+        trainer_1.train()
+        ckpt_1 = Path(tmpdir) / "checkpoint-1"
+        if not is_valid_checkpoint(ckpt_1):
+            raise RuntimeError(f"Smoke test checkpoint-1 invalid at {ckpt_1}")
+
+        del trainer_1, m1
+        gc.collect()
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+
+        # Phase 2: reload into fresh Trainer/model and resume to step 2
+        m2 = _make_model()
+        t_args_2 = build_training_arguments(cfg, tmpdir, max_steps=2, eval_strategy_override="no")
+        t_args_2.save_steps = 1
+        trainer_2 = Trainer(model=m2, args=t_args_2, train_dataset=ds_smoke, data_collator=collator)
+        trainer_2.train(resume_from_checkpoint=str(ckpt_1))
+        if trainer_2.state.global_step != 2:
+            raise RuntimeError(f"Expected global_step=2 after resume, got {trainer_2.state.global_step}")
+
+        peak_vram = round(torch.cuda.max_memory_allocated() / (1024 * 1024), 2) if torch.cuda.is_available() else None
+        report = {
+            "smoke_test_status": "PASSED",
+            "gpu": detect_gpu_info(),
+            "checkpoint_1_valid": True,
+            "resumed_global_step": trainer_2.state.global_step,
+            "peak_vram_mb": peak_vram,
+        }
+        print(json.dumps(report, indent=2))
+        return report
 
 
 def main() -> None:
@@ -283,6 +381,7 @@ def main() -> None:
     parser.add_argument("--config", type=str, default="configs/qlora_kaggle.yaml")
     parser.add_argument("--max-steps", type=int, default=None)
     parser.add_argument("--preflight", action="store_true")
+    parser.add_argument("--smoke-test", action="store_true")
     parser.add_argument("--resume-from-checkpoint", type=str, default="auto")
     args = parser.parse_args()
 
@@ -291,6 +390,9 @@ def main() -> None:
 
     if args.preflight:
         run_preflight(cfg)
+        return
+    if args.smoke_test:
+        run_smoke_test(cfg)
         return
 
     out_dir = Path(cfg["training"]["output_dir"])
