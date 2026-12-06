@@ -48,6 +48,7 @@ def categorize_error(
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--limit", type=int, default=25)
+    parser.add_argument("--output", type=str, default="reports/phase3_validation_results.json")
     args = parser.parse_args()
 
     config = load_config("configs/baseline.yaml")
@@ -126,10 +127,18 @@ def main() -> None:
     metrics["throughput_req_per_sec"] = round(len(examples) / max(1e-6, total_duration), 4)
     metrics["error_counts"] = dict(error_counts)
 
-    out_path = Path("reports/phase3_validation_results.json")
+    out_path = Path(args.output)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     with open(out_path, "w", encoding="utf-8") as f:
-        json.dump({"metrics": metrics, "sample_failures": failures}, f, indent=2)
+        json.dump(
+            {
+                "record_ids": [ex["record_id"] for ex in examples],
+                "metrics": metrics,
+                "sample_failures": failures,
+            },
+            f,
+            indent=2,
+        )
     print(json.dumps(metrics, indent=2))
 
 
