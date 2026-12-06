@@ -3,10 +3,11 @@
 ## 1. Error Distribution (`n=25`)
 - **Total Evaluated**: `25`
 - **Exact Matches**: `6` (`24%`)
-- **Failures**: `19` (`76%`)
-  - **Wrong entity selected / multi-hop reasoning failure**: `18` records (`incorrect_entity_or_value`)
-  - **Incorrect date or number**: `1` record (`incorrect_date_or_number`)
-  - **JSON or schema failure**: `1` record (`invalid_json`)
+- **Unique Failed Records**: `19` (`76%`)
+- **Total Error Instances**: `20` *(1 record exhibited both `incorrect_entity_or_value` and `incorrect_date_or_number`)*:
+  - **Wrong entity selected / multi-hop reasoning failure**: `18` instances (`incorrect_entity_or_value`)
+  - **Incorrect date or number**: `1` instance (`incorrect_date_or_number`)
+  - **JSON or schema failure**: `1` instance (`invalid_json`)
   - **Entity omitted / missing fields**: `0`
   - **Unsupported or hallucinated fields**: `0`
 

@@ -36,3 +36,8 @@ reports/*.jsonl
 .idea/
 .DS_Store
 .pytest_cache/
+
+# Training environments & checkpoints
+.venv_train/
+.pip_tmp/
+checkpoints/

@@ -1,0 +1,43 @@
+{
+  "versions": {
+    "python": "3.14.8",
+    "torch": "2.15.0+cu132",
+    "cuda_available": true,
+    "cuda_version": "13.2",
+    "transformers": "5.26.0",
+    "peft": "0.22.0",
+    "bitsandbytes": "0.50.2"
+  },
+  "trainable_params": 4358144,
+  "total_params": 892974592,
+  "smoke_2048": {
+    "status": "oom",
+    "max_seq_length": 2048,
+    "error": "CUDA out of memory. Tried to allocate 990.00 MiB. GPU 0 has a total capacity of 5.72 GiB of which 795.50 MiB is free. Including non-PyTorch memory, this process has 4.93 GiB memory in use. Of the allocated memory 4.71 GiB is allocated by PyTorch, and 105.01 MiB is reserved by PyTorch but unallocated. expandable_segments is enabled. If instead the process is running out of virtual address space (VSZ), expandable segments may be over-reserving VA (each segment reserves ~9/8 of device memory, times the number of streams); reduce it via PYTORCH_CUDA_ALLOC_CONF expandable_segments_reserve / expandable_segments_reserve_by_class.",
+    "peak_allocated_mb": 5410.73,
+    "peak_reserved_mb": 5632.0
+  },
+  "smoke_1536": {
+    "status": "passed",
+    "max_seq_length": 1536,
+    "kept_count": 2,
+    "dropped_count": 6,
+    "dropped_ids": [
+      "c3c68e6bb53539968ebb71cb42f022fe8de9aecf53dfca71eb0bc6b3dcd9a8fe",
+      "b1999e1798881aed7646093a1b09d589381eb7cb32753cd27f2aa62b30b6bdfa",
+      "b364831f5275ba3a1c3900f7d37662871ee98ad5fbd82a4cd10688fd955d6ed2",
+      "5e248a9e9cd6152501cd337cd8384f3d459580b87901206a8bc16c4db62eed83",
+      "cb546438f9463cbd036030e6dba6deac371876542ffdcc449c1785fcf7ba50c4",
+      "3d301dd89244b8a9ed561ccf7459c51a74ee05ed4c8e8f16072ad889529240b1"
+    ],
+    "losses": [
+      2.3327,
+      2.3431
+    ],
+    "step_time_seconds": 3.126,
+    "peak_allocated_mb": 5261.37,
+    "peak_reserved_mb": 5656.0
+  },
+  "smoke_3072": null,
+  "checkpoint_save_reload_ok": true
+}
