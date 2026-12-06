@@ -114,6 +114,7 @@ def main() -> None:
     out_dir = Path(cfg["training"]["output_dir"])
     out_dir.mkdir(parents=True, exist_ok=True)
     max_steps = args.max_steps or cfg["training"]["max_steps"]
+    warmup_steps = int(round(max_steps * cfg["training"]["warmup_ratio"]))
 
     t_args = TrainingArguments(
         output_dir=str(out_dir),
@@ -122,7 +123,7 @@ def main() -> None:
         gradient_accumulation_steps=cfg["training"]["gradient_accumulation_steps"],
         learning_rate=cfg["training"]["learning_rate"],
         lr_scheduler_type=cfg["training"]["lr_scheduler_type"],
-        warmup_ratio=cfg["training"]["warmup_ratio"],
+        warmup_steps=warmup_steps,
         fp16=cfg["training"]["fp16"],
         logging_steps=cfg["training"]["logging_steps"],
         save_steps=cfg["training"]["save_steps"],
