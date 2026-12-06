@@ -5,8 +5,8 @@ flowchart LR
     A["interfaze-ai/sob (MIT)"] --> B["Deduplication & Manifests (Completed)"]
     B --> C["Baseline Eval n=100 (Completed)"]
     B --> D["QLoRA Smoke Test T4 (Completed)"]
-    D --> E["QLoRA 400-Step Pilot (In Progress)"]
-    E --> F["Post-Training Eval n=100 (Planned)"]
+    D --> E["QLoRA 400-Step Pilot (Completed)"]
+    E --> F["Paired Base vs Adapter Eval (Pending)"]
     F --> G["Transformers vs SGLang Benchmarks (Planned)"]
 ```
 

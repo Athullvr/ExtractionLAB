@@ -5,5 +5,6 @@
 - [x] **Phase 3 / 3.5**: Fixed `n=100` validation baseline, error audit, training-data readiness
 - [x] **Phase 4A**: Local QLoRA environment & memory characterization
 - [x] **Phase 4B (Safety Gate)**: Kaggle Tesla T4 2-step checkpoint save/reload/resume smoke test (`6,695.9 MB` peak VRAM)
-- [ ] **Phase 4B (Production)**: Complete 400-step QLoRA pilot & evaluate on fixed `n=100` validation IDs
+- [x] **Phase 4B (Production)**: Complete 400-step QLoRA pilot (`checkpoint-400`, loss `0.09596`, `8,632s`)
+- [ ] **Phase 4B (Evaluation)**: Run paired base-versus-adapter evaluation on deterministic `n=100` set
 - [ ] **Phase 5**: Transformers vs. SGLang serving, KV-cache/prefix-cache, and concurrency benchmarks

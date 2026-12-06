@@ -8,6 +8,9 @@
 - **Optimization**: `max_steps=400`, micro-batch `1`, gradient accumulation `8`, `lr=2e-4`, cosine scheduler, `5%` warmup (`20` steps), gradient checkpointing, `seed=42`
 - **Checkpointing**: `save_strategy="steps"`, `save_steps=100`, `save_total_limit=3`, `eval_strategy="no"` (scheduled Trainer eval disabled to avoid `logits.float()` 9.23 GiB OOM on T4)
 
-## Verified Kaggle T4 Smoke Test
-- 1 step + `checkpoint-1` save & integrity validation + fresh Trainer reload + resume to `global_step=2` passed on Tesla T4 (`peak_vram_mb: 6695.9 MB`).
-- Full 400-step production run is currently in progress.
+## Completed Kaggle T4 400-Step Run
+- **Hardware**: Kaggle NVIDIA Tesla T4
+- **Steps**: `400/400` optimizer steps (`checkpoint-400`, `global_step=400`, `adapter_model.safetensors`)
+- **Runtime**: `8,632` seconds (~2h24m)
+- **Trainer-Reported Training Loss**: `0.09596`
+- **Evaluation Status**: Paired base-versus-adapter evaluation on the new deterministic 100-record evaluation set is pending.

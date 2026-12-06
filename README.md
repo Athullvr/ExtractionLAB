@@ -20,8 +20,8 @@ flowchart LR
     A["interfaze-ai/sob (MIT)"] --> B["Deduplication & Manifests (Completed)"]
     B --> C["Baseline Eval n=100 (Completed)"]
     B --> D["QLoRA Smoke Test T4 (Completed)"]
-    D --> E["QLoRA 400-Step Pilot (In Progress)"]
-    E --> F["Post-Training Eval n=100 (Planned)"]
+    D --> E["QLoRA 400-Step Pilot (Completed)"]
+    E --> F["Paired Base vs Adapter Eval (Pending)"]
     F --> G["Transformers vs SGLang Benchmarks (Planned)"]
 ```
 
@@ -51,8 +51,9 @@ Measured on `Qwen/Qwen2.5-1.5B-Instruct` (`float16`, deterministic `do_sample=fa
 | Peak VRAM | `3,287.17 MB` |
 
 ## Current Training Status
-- **Completed**: Kaggle Tesla T4 2-step QLoRA smoke test passed (`checkpoint-1` saved, validated, reloaded into fresh Trainer, resumed to `global_step=2`; peak VRAM `6,695.9 MB`).
-- **In Progress**: 400-step QLoRA production pilot on Kaggle Tesla T4. Fine-tuned weights are not yet published.
+- **Completed**: 400/400 optimizer steps on Kaggle NVIDIA Tesla T4 (`8,632` seconds / ~2h24m, `seq_len=3072`, Trainer-reported training loss `0.09596`).
+- **Checkpoint Verified**: `checkpoint-400` (`global_step=400`, `adapter_model.safetensors`).
+- **Pending Evaluation**: Post-training evaluation failed because the original baseline-ID file was unavailable on Kaggle; a new deterministic 100-record evaluation set has been prepared, and paired base-versus-adapter evaluation is pending. No accuracy improvement is claimed until paired evaluation completes.
 
 ## Planned Inference Experiments
 Transformers vs. SGLang serving comparisons (RadixAttention prefix caching, continuous batching, concurrency). See [docs/inference-benchmarking.md](docs/inference-benchmarking.md).
