@@ -106,18 +106,25 @@ def test_one_real_batch_forward_backward_step() -> None:
 
 
 def test_training_arguments_compatibility(tmp_path: Path) -> None:
-    from training.kaggle_train import build_training_arguments
+    from training.kaggle_train import build_training_arguments, is_valid_checkpoint
 
     cfg = yaml.safe_load(Path("configs/qlora_kaggle.yaml").read_text(encoding="utf-8"))
     t_args = build_training_arguments(cfg, str(tmp_path), max_steps=cfg["training"]["max_steps"])
     assert t_args.warmup_steps == 20
     assert t_args.max_steps == 400
     assert t_args.learning_rate == 2e-4
-    assert str(t_args.eval_strategy).endswith("STEPS") or t_args.eval_strategy == "steps"
+    assert str(t_args.eval_strategy).endswith("NO") or t_args.eval_strategy == "no"
+    assert str(t_args.save_strategy).endswith("STEPS") or t_args.save_strategy == "steps"
+    assert t_args.save_steps == 100
+    assert t_args.save_total_limit == 3
+    assert t_args.save_on_each_node is False
     assert t_args.prediction_loss_only is True
     assert t_args.per_device_eval_batch_size == 1
 
-    preflight_args = build_training_arguments(
-        cfg, str(tmp_path), max_steps=1, eval_strategy_override="no"
-    )
-    assert str(preflight_args.eval_strategy).endswith("NO") or preflight_args.eval_strategy == "no"
+    # Checkpoint integrity validation
+    ckpt = tmp_path / "checkpoint-100"
+    ckpt.mkdir()
+    assert is_valid_checkpoint(ckpt) is False
+    for fname in ["trainer_state.json", "optimizer.pt", "scheduler.pt", "adapter_model.safetensors"]:
+        (ckpt / fname).write_text("{}", encoding="utf-8")
+    assert is_valid_checkpoint(ckpt) is True

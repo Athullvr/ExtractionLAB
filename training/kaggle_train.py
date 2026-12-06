@@ -65,12 +65,15 @@ def build_training_arguments(
         "lr_scheduler_type": t_cfg["lr_scheduler_type"],
         "fp16": t_cfg["fp16"],
         "logging_steps": t_cfg["logging_steps"],
+        "save_strategy": t_cfg.get("save_strategy", "steps"),
         "save_steps": t_cfg["save_steps"],
         "save_total_limit": t_cfg["save_total_limit"],
         "seed": t_cfg["seed"],
         "report_to": "none",
     }
 
+    if "save_on_each_node" in sig:
+        kwargs["save_on_each_node"] = False
     if "prediction_loss_only" in sig:
         kwargs["prediction_loss_only"] = True
     if "per_device_eval_batch_size" in sig:
@@ -83,7 +86,7 @@ def build_training_arguments(
     else:
         raise RuntimeError("TrainingArguments supports neither warmup_steps nor warmup_ratio")
 
-    eval_strat = eval_strategy_override or t_cfg.get("eval_strategy", "steps")
+    eval_strat = eval_strategy_override or t_cfg.get("eval_strategy", "no")
     if "eval_strategy" in sig:
         kwargs["eval_strategy"] = eval_strat
     elif "evaluation_strategy" in sig:
@@ -265,11 +268,22 @@ def evaluate_baseline_100(model: Any, tokenizer: Any, cfg: dict[str, Any], out_d
     return metrics
 
 
+def is_valid_checkpoint(ckpt_dir: str | Path) -> bool:
+    """Verify a checkpoint directory contains required state files for resume."""
+    p = Path(ckpt_dir)
+    if not p.is_dir():
+        return False
+    required = ["trainer_state.json", "optimizer.pt", "scheduler.pt"]
+    has_weights = (p / "adapter_model.safetensors").exists() or (p / "adapter_model.bin").exists()
+    return has_weights and all((p / f).exists() for f in required)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--config", type=str, default="configs/qlora_kaggle.yaml")
     parser.add_argument("--max-steps", type=int, default=None)
     parser.add_argument("--preflight", action="store_true")
+    parser.add_argument("--resume-from-checkpoint", type=str, default="auto")
     args = parser.parse_args()
 
     cfg = yaml.safe_load(Path(args.config).read_text(encoding="utf-8"))
@@ -293,25 +307,8 @@ def main() -> None:
         BitsAndBytesConfig,
         DataCollatorForSeq2Seq,
         Trainer,
-        TrainerCallback,
     )
     from training.colab_train import detect_gpu_info, find_latest_checkpoint
-
-    class SaveBeforeEvaluateCallback(TrainerCallback):
-        """Ensure checkpoint is saved before evaluation runs."""
-
-        def on_step_end(self, args, state, control, **kwargs):
-            if control.should_save and control.should_evaluate:
-                # Defer evaluation to next step? No: save_before_eval flag
-                self._pending_eval = True
-                control.should_evaluate = False
-            return control
-
-        def on_save(self, args, state, control, **kwargs):
-            if getattr(self, "_pending_eval", False):
-                self._pending_eval = False
-                control.should_evaluate = True
-            return control
 
     train_ids = set(_load_manifest_ids(cfg["data"]["train_manifest"]))
     val_ids = set(_load_manifest_ids(cfg["data"]["validation_manifest"]))
@@ -355,6 +352,7 @@ def main() -> None:
     )
 
     out_dir.mkdir(parents=True, exist_ok=True)
+    print(f"Resolved output_dir: {out_dir.resolve()}")
     max_steps = args.max_steps or cfg["training"]["max_steps"]
     t_args = build_training_arguments(cfg, str(out_dir), max_steps=max_steps)
     collator = DataCollatorForSeq2Seq(tokenizer=tokenizer, padding=True, label_pad_token_id=-100)
@@ -366,7 +364,6 @@ def main() -> None:
         "train_dataset": train_ds,
         "eval_dataset": val_ds,
         "data_collator": collator,
-        "callbacks": [SaveBeforeEvaluateCallback()],
     }
     if "processing_class" in trainer_sig:
         trainer_kwargs["processing_class"] = tokenizer
@@ -377,7 +374,16 @@ def main() -> None:
     if torch.cuda.is_available():
         torch.cuda.reset_peak_memory_stats()
     t0 = time.perf_counter()
-    resume_ckpt = find_latest_checkpoint(out_dir)
+    resume_ckpt: str | None = None
+    if args.resume_from_checkpoint == "auto":
+        cand = find_latest_checkpoint(out_dir)
+        if cand and is_valid_checkpoint(cand):
+            resume_ckpt = cand
+    elif args.resume_from_checkpoint and args.resume_from_checkpoint.lower() != "none":
+        if not is_valid_checkpoint(args.resume_from_checkpoint):
+            raise RuntimeError(f"Invalid checkpoint for resume: {args.resume_from_checkpoint}")
+        resume_ckpt = args.resume_from_checkpoint
+
     train_out = trainer.train(resume_from_checkpoint=resume_ckpt)
     elapsed = time.perf_counter() - t0
 
