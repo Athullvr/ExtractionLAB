@@ -114,6 +114,8 @@ def test_training_arguments_compatibility(tmp_path: Path) -> None:
     assert t_args.max_steps == 400
     assert t_args.learning_rate == 2e-4
     assert str(t_args.eval_strategy).endswith("STEPS") or t_args.eval_strategy == "steps"
+    assert t_args.prediction_loss_only is True
+    assert t_args.per_device_eval_batch_size == 1
 
     preflight_args = build_training_arguments(
         cfg, str(tmp_path), max_steps=1, eval_strategy_override="no"

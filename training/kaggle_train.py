@@ -71,6 +71,11 @@ def build_training_arguments(
         "report_to": "none",
     }
 
+    if "prediction_loss_only" in sig:
+        kwargs["prediction_loss_only"] = True
+    if "per_device_eval_batch_size" in sig:
+        kwargs["per_device_eval_batch_size"] = 1
+
     if "warmup_steps" in sig:
         kwargs["warmup_steps"] = warmup_steps
     elif "warmup_ratio" in sig:
@@ -288,8 +293,25 @@ def main() -> None:
         BitsAndBytesConfig,
         DataCollatorForSeq2Seq,
         Trainer,
+        TrainerCallback,
     )
     from training.colab_train import detect_gpu_info, find_latest_checkpoint
+
+    class SaveBeforeEvaluateCallback(TrainerCallback):
+        """Ensure checkpoint is saved before evaluation runs."""
+
+        def on_step_end(self, args, state, control, **kwargs):
+            if control.should_save and control.should_evaluate:
+                # Defer evaluation to next step? No: save_before_eval flag
+                self._pending_eval = True
+                control.should_evaluate = False
+            return control
+
+        def on_save(self, args, state, control, **kwargs):
+            if getattr(self, "_pending_eval", False):
+                self._pending_eval = False
+                control.should_evaluate = True
+            return control
 
     train_ids = set(_load_manifest_ids(cfg["data"]["train_manifest"]))
     val_ids = set(_load_manifest_ids(cfg["data"]["validation_manifest"]))
@@ -344,6 +366,7 @@ def main() -> None:
         "train_dataset": train_ds,
         "eval_dataset": val_ds,
         "data_collator": collator,
+        "callbacks": [SaveBeforeEvaluateCallback()],
     }
     if "processing_class" in trainer_sig:
         trainer_kwargs["processing_class"] = tokenizer
