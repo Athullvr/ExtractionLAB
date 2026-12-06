@@ -106,29 +106,10 @@ def test_one_real_batch_forward_backward_step() -> None:
 
 
 def test_training_arguments_compatibility(tmp_path: Path) -> None:
-    from transformers import TrainingArguments
+    from training.kaggle_train import build_training_arguments
 
     cfg = yaml.safe_load(Path("configs/qlora_kaggle.yaml").read_text(encoding="utf-8"))
-    max_steps = cfg["training"]["max_steps"]
-    warmup_steps = int(round(max_steps * cfg["training"]["warmup_ratio"]))
-    assert warmup_steps == 20
-
-    t_args = TrainingArguments(
-        output_dir=str(tmp_path),
-        max_steps=max_steps,
-        per_device_train_batch_size=cfg["training"]["per_device_train_batch_size"],
-        gradient_accumulation_steps=cfg["training"]["gradient_accumulation_steps"],
-        learning_rate=cfg["training"]["learning_rate"],
-        lr_scheduler_type=cfg["training"]["lr_scheduler_type"],
-        warmup_steps=warmup_steps,
-        fp16=cfg["training"]["fp16"],
-        logging_steps=cfg["training"]["logging_steps"],
-        save_steps=cfg["training"]["save_steps"],
-        save_total_limit=cfg["training"]["save_total_limit"],
-        eval_strategy=cfg["training"]["eval_strategy"],
-        eval_steps=cfg["training"]["eval_steps"],
-        seed=cfg["training"]["seed"],
-        report_to="none",
-    )
+    t_args = build_training_arguments(cfg, str(tmp_path), max_steps=cfg["training"]["max_steps"])
     assert t_args.warmup_steps == 20
     assert t_args.max_steps == 400
+    assert t_args.learning_rate == 2e-4
