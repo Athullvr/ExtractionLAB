@@ -5,7 +5,6 @@ Reproducible structured-information extraction, QLoRA fine-tuning, and inference
 - **GitHub**: [Athullvr/ExtractionLAB](https://github.com/Athullvr/ExtractionLAB)
 - **Hugging Face Model**: [athulvroffical/ExtractionLab-1.5B](https://huggingface.co/athulvroffical/ExtractionLab-1.5B)
 - **Hugging Face Dataset**: [athulvroffical/ExtractionLab-SOB](https://huggingface.co/datasets/athulvroffical/ExtractionLab-SOB)
-- **Event**: System One Extraction Challenge — December 13, 2026, Bengaluru
 
 ## Problem Statement & Why It Matters
 Small instruction-tuned language models often produce syntactically valid JSON that still fails schema constraints or selects incorrect entities in multi-hop documents. ExtractionLAB studies **extraction reliability** (JSON validity, schema compliance, leaf-entity F1, exact match) alongside **inference and serving behavior** (latency, throughput, VRAM, and KV-cache reuse).
