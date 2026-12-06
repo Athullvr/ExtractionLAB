@@ -34,6 +34,22 @@ def test_evaluate_relations() -> None:
     assert res["recall"] == 0.5
 
 
+def test_evaluate_relations_negative_cases() -> None:
+    exp = [("Alice", "works_at", "Acme Corp")]
+    # Incorrect entity association
+    assert evaluate_relations(exp, [("Bob", "works_at", "Acme Corp")])["f1"] == 0.0
+    # Incorrect predicate
+    assert evaluate_relations(exp, [("Alice", "founded", "Acme Corp")])["f1"] == 0.0
+    # Missing relation
+    assert evaluate_relations(exp, [])["recall"] == 0.0
+    # Spurious relation
+    res_spurious = evaluate_relations(
+        exp, [("Alice", "works_at", "Acme Corp"), ("Alice", "lives_in", "NYC")]
+    )
+    assert res_spurious["precision"] == 0.5
+    assert res_spurious["recall"] == 1.0
+
+
 def test_detect_relation_categories() -> None:
     gt = {"person_name": "X", "company_name": "Y", "release_year": 2020}
     cats = detect_relation_categories(gt)
