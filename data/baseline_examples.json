@@ -1,0 +1,109 @@
+[
+  {
+    "id": "contact_01",
+    "category": "names_and_contact",
+    "instruction": "Extract the person's full name, email address, and phone number.",
+    "document": "Please reach out to Elena Vance at elena.vance@example.org or call her office line at +1-555-014-8920.",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "full_name": {"type": "string"},
+        "email": {"type": "string"},
+        "phone": {"type": "string"}
+      },
+      "required": ["full_name", "email", "phone"],
+      "additionalProperties": false
+    },
+    "expected": {
+      "full_name": "Elena Vance",
+      "email": "elena.vance@example.org",
+      "phone": "+1-555-014-8920"
+    }
+  },
+  {
+    "id": "invoice_01",
+    "category": "dates_and_monetary",
+    "instruction": "Extract the invoice date (YYYY-MM-DD), total amount as a number, and currency code.",
+    "document": "Invoice #4412 issued on March 15, 2025. Total due: $1,250.50 USD. Payment net 30.",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "invoice_date": {"type": "string"},
+        "total_amount": {"type": "number"},
+        "currency": {"type": "string"}
+      },
+      "required": ["invoice_date", "total_amount", "currency"],
+      "additionalProperties": false
+    },
+    "expected": {
+      "invoice_date": "2025-03-15",
+      "total_amount": 1250.5,
+      "currency": "USD"
+    }
+  },
+  {
+    "id": "org_role_01",
+    "category": "organization_and_role",
+    "instruction": "Extract the person's name, job title, and organization name.",
+    "document": "Dr. Marcus Chen has been appointed Chief Technology Officer at Northstar Robotics Inc.",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "name": {"type": "string"},
+        "role": {"type": "string"},
+        "organization": {"type": "string"}
+      },
+      "required": ["name", "role", "organization"],
+      "additionalProperties": false
+    },
+    "expected": {
+      "name": "Dr. Marcus Chen",
+      "role": "Chief Technology Officer",
+      "organization": "Northstar Robotics Inc."
+    }
+  },
+  {
+    "id": "multi_field_01",
+    "category": "multi_field_document",
+    "instruction": "Extract the event name, date (YYYY-MM-DD), city, and ticket price as a number.",
+    "document": "Join us for the Cloud Systems Summit 2025 in Austin on 2025-10-08. Early bird registration is $299.",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "event_name": {"type": "string"},
+        "date": {"type": "string"},
+        "city": {"type": "string"},
+        "ticket_price": {"type": "number"}
+      },
+      "required": ["event_name", "date", "city", "ticket_price"],
+      "additionalProperties": false
+    },
+    "expected": {
+      "event_name": "Cloud Systems Summit 2025",
+      "date": "2025-10-08",
+      "city": "Austin",
+      "ticket_price": 299
+    }
+  },
+  {
+    "id": "missing_field_01",
+    "category": "missing_or_ambiguous",
+    "instruction": "Extract the applicant's name, email, and phone number. Use null for any missing field.",
+    "document": "Applicant: Priya Nair. Email: priya.nair@example.com. No phone number was provided on the form.",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "name": {"type": "string"},
+        "email": {"type": "string"},
+        "phone": {"type": ["string", "null"]}
+      },
+      "required": ["name", "email", "phone"],
+      "additionalProperties": false
+    },
+    "expected": {
+      "name": "Priya Nair",
+      "email": "priya.nair@example.com",
+      "phone": null
+    }
+  }
+]

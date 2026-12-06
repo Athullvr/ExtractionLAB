@@ -1,0 +1,7 @@
+model:
+  name: "Qwen/Qwen2.5-1.5B-Instruct"
+  dtype: "float16"
+  device_map: "auto"
+  max_new_tokens: 512
+  do_sample: false
+  temperature: 0.0

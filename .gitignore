@@ -1,0 +1,38 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+dist/
+build/
+.venv/
+venv/
+
+# Secrets & Environment
+.env
+.env.*
+*.pem
+*.key
+hf_token*
+
+# Model weights & caches
+models/
+*.safetensors
+*.bin
+*.pt
+*.pth
+*.gguf
+.cache/
+huggingface/
+
+# Generated reports & large outputs
+reports/*.json
+reports/*.jsonl
+!reports/.gitkeep
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+.pytest_cache/
