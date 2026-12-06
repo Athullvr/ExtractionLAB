@@ -1,0 +1,42 @@
+# Phase 4B Kaggle (2x Tesla T4, GPU 0 only) QLoRA Pilot Configuration
+hardware:
+  cuda_visible_devices: "0"
+
+model:
+  name: "Qwen/Qwen2.5-1.5B-Instruct"
+  load_in_4bit: true
+  bnb_4bit_quant_type: "nf4"
+  bnb_4bit_compute_dtype: "float16"
+  bnb_4bit_use_double_quant: true
+
+lora:
+  r: 16
+  lora_alpha: 32
+  lora_dropout: 0.05
+  target_modules: ["q_proj", "k_proj", "v_proj", "o_proj"]
+  bias: "none"
+  task_type: "CAUSAL_LM"
+
+data:
+  source_dataset: "interfaze-ai/sob"
+  train_manifest: "data/manifests/sob_train_manifest.jsonl"
+  validation_manifest: "data/manifests/sob_validation_manifest.jsonl"
+  baseline_100_path: "reports/phase3_5_baseline_100.json"
+  max_seq_length: 3072
+
+training:
+  seed: 42
+  output_dir: "/kaggle/working/ExtractionLab/checkpoints/qwen2.5-1.5b-sob-kaggle-pilot"
+  max_steps: 400
+  per_device_train_batch_size: 1
+  gradient_accumulation_steps: 8
+  learning_rate: 2.0e-4
+  lr_scheduler_type: "cosine"
+  warmup_ratio: 0.05
+  gradient_checkpointing: true
+  fp16: true
+  logging_steps: 25
+  save_steps: 100
+  save_total_limit: 3
+  eval_strategy: "steps"
+  eval_steps: 100
