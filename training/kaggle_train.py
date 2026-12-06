@@ -42,7 +42,12 @@ def prepare_masked_dataset(
     return filter_by_max_seq_length(formatted, max_seq_length=max_seq_length)
 
 
-def build_training_arguments(cfg: dict[str, Any], output_dir: str, max_steps: int) -> Any:
+def build_training_arguments(
+    cfg: dict[str, Any],
+    output_dir: str,
+    max_steps: int,
+    eval_strategy_override: str | None = None,
+) -> Any:
     """Introspect TrainingArguments.__init__ and build compatible arguments."""
     from transformers import TrainingArguments
 
@@ -73,12 +78,12 @@ def build_training_arguments(cfg: dict[str, Any], output_dir: str, max_steps: in
     else:
         raise RuntimeError("TrainingArguments supports neither warmup_steps nor warmup_ratio")
 
-    eval_strat = t_cfg.get("eval_strategy", "steps")
+    eval_strat = eval_strategy_override or t_cfg.get("eval_strategy", "steps")
     if "eval_strategy" in sig:
         kwargs["eval_strategy"] = eval_strat
     elif "evaluation_strategy" in sig:
         kwargs["evaluation_strategy"] = eval_strat
-    if "eval_steps" in sig:
+    if eval_strat != "no" and "eval_steps" in sig:
         kwargs["eval_steps"] = t_cfg.get("eval_steps", 100)
 
     unsupported = [k for k in kwargs if k not in sig]
@@ -162,7 +167,7 @@ def run_preflight(cfg: dict[str, Any]) -> dict[str, Any]:
     opt.zero_grad()
 
     with tempfile.TemporaryDirectory() as tmpdir:
-        t_args = build_training_arguments(cfg, tmpdir, max_steps=1)
+        t_args = build_training_arguments(cfg, tmpdir, max_steps=1, eval_strategy_override="no")
         ds_dummy = Dataset.from_list([{"input_ids": ex["input_ids"], "labels": ex["labels"]}])
         collator = DataCollatorForSeq2Seq(tokenizer=tokenizer, padding=True, label_pad_token_id=-100)
         trainer_sig = inspect.signature(Trainer.__init__).parameters

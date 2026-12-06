@@ -113,3 +113,9 @@ def test_training_arguments_compatibility(tmp_path: Path) -> None:
     assert t_args.warmup_steps == 20
     assert t_args.max_steps == 400
     assert t_args.learning_rate == 2e-4
+    assert str(t_args.eval_strategy).endswith("STEPS") or t_args.eval_strategy == "steps"
+
+    preflight_args = build_training_arguments(
+        cfg, str(tmp_path), max_steps=1, eval_strategy_override="no"
+    )
+    assert str(preflight_args.eval_strategy).endswith("NO") or preflight_args.eval_strategy == "no"
