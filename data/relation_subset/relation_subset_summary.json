@@ -1,0 +1,37 @@
+{
+  "splits": {
+    "train": {
+      "total_clean": 15767,
+      "relation_subset_size": 14245,
+      "category_counts": {
+        "person_role": 7661,
+        "entity_date": 7760,
+        "organization_location": 5973,
+        "person_organization": 2746,
+        "entity_monetary": 77
+      }
+    },
+    "validation": {
+      "total_clean": 1916,
+      "relation_subset_size": 1674,
+      "category_counts": {
+        "person_role": 890,
+        "organization_location": 703,
+        "entity_date": 898,
+        "person_organization": 317,
+        "entity_monetary": 6
+      }
+    },
+    "test": {
+      "total_clean": 4951,
+      "relation_subset_size": 4300,
+      "category_counts": {
+        "person_organization": 892,
+        "organization_location": 1773,
+        "entity_date": 2407,
+        "person_role": 2352,
+        "entity_monetary": 14
+      }
+    }
+  }
+}

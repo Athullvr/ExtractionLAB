@@ -1,0 +1,23 @@
+{
+  "seed": 42,
+  "source_dataset": "interfaze-ai/sob",
+  "counts": {
+    "train_original": 17699,
+    "train_clean": 15767,
+    "validation_original": 1966,
+    "validation_clean": 1916,
+    "test_official": 5000
+  },
+  "filtering": {
+    "val_dropped_test_leak": 34,
+    "val_dropped_dup": 16,
+    "train_dropped_test_leak": 345,
+    "train_dropped_val_leak": 297,
+    "train_dropped_dup": 1290
+  },
+  "leakage_check": {
+    "train_val_overlap": 0,
+    "train_test_overlap": 0,
+    "val_test_overlap": 0
+  }
+}
