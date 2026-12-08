@@ -41,3 +41,4 @@ reports/*.jsonl
 .venv_train/
 .pip_tmp/
 checkpoints/
+.venv_sglang/
