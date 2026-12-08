@@ -56,7 +56,7 @@ Measured on `Qwen/Qwen2.5-1.5B-Instruct` (`float16`, deterministic `do_sample=fa
 - **Pending Evaluation**: Post-training evaluation failed because the original baseline-ID file was unavailable on Kaggle; a new deterministic 100-record evaluation set has been prepared, and paired base-versus-adapter evaluation is pending. No accuracy improvement is claimed until paired evaluation completes.
 
 ## Planned Inference Experiments
-Transformers vs. SGLang serving comparisons (RadixAttention prefix caching, continuous batching, concurrency). See [docs/inference-benchmarking.md](docs/inference-benchmarking.md).
+Paired `n=100` (`7717feca87d04caf`) evaluation of `checkpoint-400` is complete on both Transformers (4-bit NF4: `99%` JSON validity, `97%` schema compliance, `31%` exact match, `0.7629` leaf F1) and SGLang `1.0.0` (FP16, Triton backend, `context_length=4608`: `100%` JSON validity, `95%` schema compliance, `20%` exact match, `0.6638` leaf F1, `1.828s` avg latency, `4,474 MB` `nvidia-smi` VRAM). Because precision (NF4 vs FP16) and VRAM measurement methods differ, this is not an apples-to-apples engine comparison. See [docs/inference-benchmarking.md](docs/inference-benchmarking.md).
 
 ## Repository Structure
 - `src/` — extraction pipeline and config loader
