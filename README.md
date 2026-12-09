@@ -6,93 +6,66 @@ Reproducible structured-information extraction, QLoRA fine-tuning, and inference
 - **Hugging Face Model**: [athulvroffical/ExtractionLab-1.5B](https://huggingface.co/athulvroffical/ExtractionLab-1.5B)
 - **Hugging Face Dataset**: [athulvroffical/ExtractionLab-SOB](https://huggingface.co/datasets/athulvroffical/ExtractionLab-SOB)
 
-## Problem Statement & Why It Matters
-Small instruction-tuned language models often produce syntactically valid JSON that still fails schema constraints or selects incorrect entities in multi-hop documents. ExtractionLAB studies **extraction reliability** (JSON validity, schema compliance, leaf-entity F1, exact match) alongside **inference and serving behavior** (latency, throughput, VRAM, and KV-cache reuse).
+## Overview
+ExtractionLAB investigates whether parameter-efficient fine-tuning (4-bit NF4 QLoRA) improves structured JSON extraction reliability on a 1.5B instruction model, and how the resulting adapter behaves under sequential, concurrent, and prefix-cached serving.
 
-## Research Objectives
-1. Establish a leakage-free, reproducible baseline on `interfaze-ai/sob`.
-2. Evaluate whether 4-bit NF4 QLoRA improves structured extraction accuracy without degrading JSON/schema validity.
-3. Benchmark Transformers vs. SGLang serving (prefix caching, continuous batching, concurrency) on the resulting model.
-
-## Architecture & Pipeline Status
+## Pipeline Status
 ```mermaid
 flowchart LR
     A["interfaze-ai/sob (MIT)"] --> B["Deduplication & Manifests (Completed)"]
-    B --> C["Baseline Eval n=100 (Completed)"]
-    B --> D["QLoRA Smoke Test T4 (Completed)"]
-    D --> E["QLoRA 400-Step Pilot (Completed)"]
-    E --> F["Paired Base vs Adapter Eval (Pending)"]
-    F --> G["Transformers vs SGLang Benchmarks (Planned)"]
+    B --> C["Baseline & Paired Eval n=100 (Completed)"]
+    B --> D["QLoRA 400-Step Kaggle T4 (Completed)"]
+    D --> E["SGLang Baseline & Concurrency 3A-3C (Completed)"]
+    E --> F["SGLang Prefix Caching 3D (Completed)"]
 ```
 
-## Dataset & Evaluation Methodology
-- **Source**: `interfaze-ai/sob` (MIT License).
-- **Cleaned Manifests (`seed=42`)**: `train` (`15,767`), `validation` (`1,916`), `test` (`5,000` official preserved untouched). Zero document-level context overlap across splits.
-- **Metrics**: JSON validity (no silent repair), JSON Schema compliance, exact match, leaf-entity P/R/F1, and null accuracy. See [docs/evaluation.md](docs/evaluation.md).
+## Model & Dataset Configuration
+- **Base Model**: `Qwen/Qwen2.5-1.5B-Instruct`
+- **Dataset**: `interfaze-ai/sob` (MIT License) — cleaned (`seed=42`, `0` cross-split overlap): `train` `15,767`, `validation` `1,916`, official `test` `5,000` (preserved untouched)
+- **QLoRA Training**: 4-bit NF4, LoRA `r=16`, `alpha=32`, `dropout=0.05`, `q_proj, k_proj, v_proj, o_proj`, `max_seq_length=3072`, `400` steps (micro-batch `1`, grad accum `8`, `lr=2e-4`), Kaggle NVIDIA Tesla T4, training loss `0.09596`, `checkpoint-400`
 
-## Base Model & QLoRA Configuration
-- **Base Model**: `Qwen/Qwen2.5-1.5B-Instruct` (`float16` baseline; `NF4` 4-bit for QLoRA)
-- **LoRA**: `r=16`, `alpha=32`, `dropout=0.05`, `q_proj, k_proj, v_proj, o_proj`
-- **Training**: `max_seq_length=3072`, `max_steps=400`, micro-batch `1`, grad accum `8`, `lr=2e-4`, cosine scheduler, `5%` warmup (`20` steps), `seed=42`. See [docs/training.md](docs/training.md).
+## Paired Model Quality Evaluation (`n=100`, Fingerprint `7717feca87d04caf`)
+Evaluated on the same 100 validation records in identical order (`do_sample=False`, `max_new_tokens=512`, strict `json.loads` without silent fence stripping):
 
-## Baseline Evaluation Results (Fixed `n=100` Validation Split)
-Measured on `Qwen/Qwen2.5-1.5B-Instruct` (`float16`, deterministic `do_sample=false`):
+| Metric | Base NF4 | Base FP16 *(historical)* | Adapter NF4 (`checkpoint-400`) |
+|---|---|---|---|
+| **JSON Validity** | `3%` | `98%` | `99%` |
+| **Schema Validity** | `3%` | `94%` | `97%` |
+| **Exact Match** | `2%` | `18%` | `31%` |
+| **Leaf-Entity F1** | `0.0294` | `0.6562` | `0.7629` |
+| **Null Accuracy** | `100%` | `100%` | `100%` |
 
-| Metric | Value |
-|---|---|
-| JSON Validity | `98%` |
-| Schema Validity | `94%` |
-| Exact Match | `18%` |
-| Leaf-Entity F1 | `0.6562` |
-| Null Accuracy | `100%` |
-| Avg / P50 / P95 Latency | `1.970s` / `1.792s` / `2.791s` |
-| Throughput | `0.5076 req/s` |
-| Avg Input / Output Tokens | `1,802.11` / `86.94` |
-| Peak VRAM | `3,287.17 MB` |
+- **Qualifications**: Base NF4 vs. Adapter NF4 is the direct same-configuration fine-tuning comparison; historical Base FP16 used a different quantization configuration. Base NF4's low strict JSON validity is associated with Markdown-fenced JSON responses (which are not silently repaired). Exact match remains modest at `31%` on this 100-record validation subset.
 
-## Current Training Status
-- **Completed**: 400/400 optimizer steps on Kaggle NVIDIA Tesla T4 (`8,632` seconds / ~2h24m, `seq_len=3072`, Trainer-reported training loss `0.09596`).
-- **Checkpoint Verified**: `checkpoint-400` (`global_step=400`, `adapter_model.safetensors`).
-- **Pending Evaluation**: Post-training evaluation failed because the original baseline-ID file was unavailable on Kaggle; a new deterministic 100-record evaluation set has been prepared, and paired base-versus-adapter evaluation is pending. No accuracy improvement is claimed until paired evaluation completes.
+## SGLang Infrastructure Benchmarks (Local Lenovo LOQ, RTX 4050 6 GB VRAM)
+Served `Qwen/Qwen2.5-1.5B-Instruct` + `extractionlab` (`checkpoint-400`) via SGLang `1.0.0` (`float16`, Triton backend, `--context-length 4608`, `--mem-fraction-static 0.70`) on the `100`-record workload (`7717feca87d04caf`). VRAM figures are sampled GPU-wide `nvidia-smi` observations.
 
-## Planned Inference Experiments
-Paired `n=100` (`7717feca87d04caf`) evaluation of `checkpoint-400` is complete on both Transformers (4-bit NF4: `99%` JSON validity, `97%` schema compliance, `31%` exact match, `0.7629` leaf F1) and SGLang `1.0.0` (FP16, Triton backend, `context_length=4608`: `100%` JSON validity, `95%` schema compliance, `20%` exact match, `0.6638` leaf F1, `1.828s` avg latency, `4,474 MB` `nvidia-smi` VRAM). Because precision (NF4 vs FP16) and VRAM measurement methods differ, this is not an apples-to-apples engine comparison. See [docs/inference-benchmarking.md](docs/inference-benchmarking.md).
+- **Phase 3A — Sequential Serving** ([phase3a_sglang_baseline.md](reports/phase3a_sglang_baseline.md)): `100/100` succeeded (`5` warm-ups excluded), `0.5049 req/s`, mean `1.9655s`, P50 `1.8006s`, P95 `3.1408s`, `4,474 MB` VRAM.
+- **Phase 3B — Client Concurrency (`--max-running-requests 1`)** ([phase3b_concurrency.md](reports/phase3b_concurrency.md)): `C=1`: `0.5041 req/s`, `C=2`: `0.5031 req/s`, `C=4`: `0.5032 req/s` (demonstrated server-side queuing).
+- **Phase 3C — Server-Side Concurrency** ([phase3c_server_concurrency.md](reports/phase3c_server_concurrency.md)): `C=1`: `0.5041 req/s`, `C=2`: `0.8627 req/s`, `C=4`: `1.3863 req/s` (`~2.75x` aggregate throughput vs. `C=1`, `0` errors).
+- **Phase 3D — RadixAttention / Prefix Caching (`C=4`)** ([phase3d_prefix_cache.md](reports/phase3d_prefix_cache.md)):
+  - Radix Enabled: Cold `1.3960 req/s` (P50 `2.6246s`, P95 `4.5353s`) | Warm `1.3914 req/s` (P50 `2.6397s`, P95 `4.5999s`)
+  - Radix Disabled: Cold `1.3227 req/s` (P50 `2.7800s`, P95 `5.1662s`) | Warm `1.3485 req/s` (P50 `2.7441s`, P95 `4.7162s`)
+  - *Interpretation*: Cold and warm results are nearly identical because schema and question content vary before the document context, limiting reusable prefix overlap.
+- **Paired Precision Comparison**: [phase2e_sglang_comparison.md](reports/phase2e_sglang_comparison.md)
 
 ## Repository Structure
 - `src/` — extraction pipeline and config loader
-- `configs/` — baseline, QLoRA (local/Colab/Kaggle), and SGLang cloud configs
+- `configs/` — baseline, QLoRA, and SGLang configs
 - `data/` — SOB profiling, manifest preparation, relation subset, and long-context suite
 - `evaluation/` — metrics, normalization, and manifest validation
 - `training/` — prompt masking, smoke tests, Colab/Kaggle QLoRA trainers
-- `benchmarks/` — baseline and SOB validation runners
+- `benchmarks/` — paired evaluation, SGLang baseline, concurrency, and prefix-cache scripts
+- `reports/` — markdown benchmark summaries (raw evaluation JSON, private datasets, and model weights are excluded from Git)
 - `tests/` — automated unit tests (`27` passing)
-- `docs/` — architecture, evaluation, training, inference, and roadmap
 
 ## Reproducibility
 ```bash
-# Run automated tests
 .venv/bin/pytest -v
-
-# Reproduce cleaned SOB manifests
 python3 data/prepare_sob.py
-
-# Run Kaggle QLoRA smoke test & 400-step pilot
-PYTHONPATH=. python3 training/kaggle_train.py --config configs/qlora_kaggle.yaml --smoke-test
-PYTHONPATH=. python3 training/kaggle_train.py --config configs/qlora_kaggle.yaml --max-steps 400 --resume-from-checkpoint auto
 ```
 
-## Hardware & Software Requirements
-- **Inference**: Python `>=3.10`, PyTorch, Transformers, `>=4 GB` VRAM (`float16`).
-- **QLoRA Training (`seq_len=3072`)**: `>=15 GB` VRAM (e.g., Kaggle Tesla T4), `peft`, `bitsandbytes`, `accelerate`, `datasets`.
-
-## Limitations & Known Issues
+## Limitations
+- `31%` exact match on `n=100` validation records; not a production-ready extraction system.
 - `interfaze-ai/sob` does not provide gold `(subject, predicate, object)` relation triples; relation-triple metrics in `evaluation/relation_metrics.py` are experimental.
-- Local 6 GB VRAM RTX 4050 OOMs at `seq_len=2048` during QLoRA backward pass; Kaggle Tesla T4 is used for `seq_len=3072`.
-
-## Roadmap
-See [docs/roadmap.md](docs/roadmap.md).
-
-## References & Acknowledgements
-- `Qwen/Qwen2.5-1.5B-Instruct` (Alibaba Cloud)
-- `interfaze-ai/sob` (InterfazeAI, MIT License)
 - License: Apache-2.0 ([LICENSE](LICENSE))
